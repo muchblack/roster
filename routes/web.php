@@ -3,13 +3,14 @@
 use App\Models\Employee;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::get('/', function () {
-    return view('welcome');
+    return Inertia::render('Login');
 });
 
 Route::get('/login', function () {
-    return response('Login');
+    return Inertia::render('Login');
 })->name('login');
 
 Route::post('/employees', function (Request $request) {
@@ -39,3 +40,9 @@ Route::post('/login', function (Request $request) {
 
     return redirect('/my-schedule');
 });
+
+Route::get('/my-schedule', function () {
+    return Inertia::render('MySchedule', [
+        'message' => '尚無已發布班表',
+    ]);
+})->middleware('auth');
