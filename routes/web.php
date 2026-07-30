@@ -24,3 +24,18 @@ Route::post('/employees', function (Request $request) {
 
     return back();
 })->middleware('auth');
+
+Route::post('/login', function (Request $request) {
+    $credentials = $request->validate([
+        'email' => ['required', 'email'],
+        'password' => ['required', 'string'],
+    ]);
+
+    if (! auth()->attempt($credentials)) {
+        return back()->withErrors(['email' => '登入資訊不正確。']);
+    }
+
+    $request->session()->regenerate();
+
+    return redirect('/my-schedule');
+});
