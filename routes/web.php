@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
-use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 Route::get('/', function () {
@@ -82,6 +81,28 @@ Route::post('/day-offs/ad-hoc', function (Request $request) {
 
     return back();
 })->middleware('auth');
+
+$reviewAdHocDayOff = function (Request $request, AdHocDayOffRequest $dayOffRequest, string $status) {
+    abort_unless($request->user()->employee_type === 'manager', 403);
+
+    if ($dayOffRequest->status !== 'pending') {
+        abort(422);
+    }
+
+    $dayOffRequest->update([
+        'status' => $status,
+        'reviewed_by_employee_id' => $request->user()->id,
+        'reviewed_at' => now(),
+    ]);
+
+    return back();
+};
+
+Route::post('/day-offs/ad-hoc/{dayOffRequest}/approve', fn (Request $request, AdHocDayOffRequest $dayOffRequest) => $reviewAdHocDayOff($request, $dayOffRequest, 'approved'))
+    ->middleware('auth');
+
+Route::post('/day-offs/ad-hoc/{dayOffRequest}/reject', fn (Request $request, AdHocDayOffRequest $dayOffRequest) => $reviewAdHocDayOff($request, $dayOffRequest, 'rejected'))
+    ->middleware('auth');
 
 Route::post('/login', function (Request $request) {
     $credentials = $request->validate([
