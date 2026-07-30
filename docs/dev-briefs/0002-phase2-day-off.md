@@ -211,13 +211,16 @@ Feature Test 斷言：
 - 拒絕臨時公休不改原本班次。
 - 沒有加入調班、排班衝突、自動排班建議或通知功能。
 
-## Ambiguities To Resolve Before Dispatch
+## Ambiguities — Resolved by Emperor (2026-07-30)
 
-1. `weekday` 編碼要用 `0-6` 還是 `1-7`，以及哪一天是起點。建議 main 先統一，避免 DB 與 UI 對星期幾解讀不同。
-2. 每月固定日期遇到不存在日期時如何處理，例如 31 號在 2 月、4 月、6 月、9 月、11 月。可選擇略過該月或套到該月最後一天；規格未定。
-3. 固定公休是否允許同一員工建立多筆同模式重複 rule，例如兩筆 weekly Monday。若不允許，需要唯一索引或 validation。
-4. 固定公休是否需要修改/刪除。Stories 7-9 只寫設定；本 brief 放入最小刪除路由供更正錯誤，需 Emperor 確認。
-5. 臨時公休是否允許過去日期、今天日期、已發布班表日期。Stories 10-12 未限制。
-6. 同一員工同一日期是否允許多筆臨時公休 request，尤其已有 pending 或 approved 時是否擋下。規格未定。
-7. 核准臨時公休「反映到 Shift」的具體資料策略未定：刪除該日班次、軟刪除、或保留但標記取消。Feature Test 應以員工班表外部行為為準，但 migration/model 需先與 Phase 1 Shift 設計對齊。
-8. Response 慣例未定：Inertia redirect、JSON `201/200/204`、validation error shape 需依 worker3 scaffolding 決定。Feature Test 應採同一專案慣例，不混用。
+1. **每月固定日期遇短月份**（例：設 31 號，遇到 2/4/6/9/11 月）：**套用到當月最後一天**。Feature Test 必須涵蓋「設定 31 號，2 月產生的公休日為 2/28（或閏年 2/29）」這個 slice。
+2. **固定公休是否可刪除**：**加入刪除路由**（例如 `DELETE /day-offs/recurring/{id}`），**不做修改（update）**。要更正規則就刪除重建。刪除路由的角色/驗證（僅限本人刪除自己的規則）比照本 brief 既有的建立路由慣例，需補一組 TDD slice：未登入/非本人不可刪除、本人可刪除且 DB 該筆消失。
+3. **臨時公休日期限制**：**只允許今天（含）以後**的日期，過去日期一律 validation fail。新增 validation 規則 `after_or_equal:today`，並補一組 TDD slice 涵蓋過去日期會 fail。
+4. **同一員工同一天重複臨時公休申請**：**若已有 `pending` 或 `approved` 的申請則擋下**新申請（validation fail，不寫入 DB）；`rejected` 不算重複，允許再次申請。需補一組 TDD slice。
+
+## Ambiguities — Left to Worker (implementation detail, no observable business difference)
+
+5. `weekday` 編碼：統一用 **ISO-8601（1=Monday ... 7=Sunday）**，對應 PHP `date('N')` / Carbon `dayOfWeekIso`，避免 `Sunday=0` 造成的混淆。內部編碼選擇不影響對外行為，worker 依此實作即可，不需另外請示。
+6. 固定公休是否允許同一員工建立多筆同模式重複 rule（例如兩筆 weekly Monday）：**允許**，不加唯一索引/擋重複驗證。這是 Phase 2 的最小範圍；重複規則頂多是冗餘設定，不會造成錯誤或衝突，之後若真的造成困擾再補擋。
+7. 核准臨時公休後 `Shift` 的具體資料策略（刪除/軟刪除/標記取消）：由 worker 依 Phase 1 的 Shift 資料模型決定，Feature Test 只鎖定外部行為（員工班表不再顯示該日期班次），內部策略不是需要 Emperor 裁示的商業規則。
+8. Response 慣例（Inertia redirect vs JSON status code、validation error shape）：跟隨 worker3 在 Phase 1 已建立的專案慣例，同一專案內保持一致即可，不需另外請示。
