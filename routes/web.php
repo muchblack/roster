@@ -1,8 +1,10 @@
 <?php
 
 use App\Models\Employee;
+use App\Models\RecurringDayOffRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 
 Route::get('/', function () {
@@ -22,6 +24,19 @@ Route::post('/employees', function (Request $request) {
         'password' => ['required', 'string'],
         'employee_type' => ['required', 'in:manager,full_time,part_time'],
     ]));
+
+    return back();
+})->middleware('auth');
+
+Route::post('/day-offs/recurring', function (Request $request) {
+    RecurringDayOffRule::create([
+        'employee_id' => $request->user()->id,
+        ...$request->validate([
+            'mode' => ['required', Rule::in(['weekly', 'monthly'])],
+            'weekday' => ['required_if:mode,weekly', 'prohibited_if:mode,monthly', 'integer', 'between:1,7'],
+            'day_of_month' => ['required_if:mode,monthly', 'prohibited_if:mode,weekly', 'integer', 'between:1,31'],
+        ]),
+    ]);
 
     return back();
 })->middleware('auth');
