@@ -98,4 +98,154 @@ class AdHocDayOffRequestTest extends TestCase
             'status' => 'pending',
         ]);
     }
+
+    public function test_non_manager_cannot_approve_ad_hoc_day_off_request(): void
+    {
+        $employee = Employee::factory()->create(['employee_type' => 'full_time']);
+        $request = AdHocDayOffRequest::create([
+            'employee_id' => $employee->id,
+            'date' => today()->toDateString(),
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($employee)->post("/day-offs/ad-hoc/{$request->id}/approve")->assertForbidden();
+
+        $this->assertDatabaseHas('ad_hoc_day_off_requests', [
+            'id' => $request->id,
+            'status' => 'pending',
+            'reviewed_by_employee_id' => null,
+            'reviewed_at' => null,
+        ]);
+    }
+
+    public function test_manager_can_approve_pending_ad_hoc_day_off_request(): void
+    {
+        $employee = Employee::factory()->create();
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $request = AdHocDayOffRequest::create([
+            'employee_id' => $employee->id,
+            'date' => today()->toDateString(),
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($manager)->post("/day-offs/ad-hoc/{$request->id}/approve")->assertRedirect();
+
+        $request->refresh();
+        $this->assertSame('approved', $request->status);
+        $this->assertSame($manager->id, $request->reviewed_by_employee_id);
+        $this->assertNotNull($request->reviewed_at);
+    }
+
+    public function test_approved_ad_hoc_day_off_keeps_current_schedule_view_without_shift_model(): void
+    {
+        $employee = Employee::factory()->create();
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $request = AdHocDayOffRequest::create([
+            'employee_id' => $employee->id,
+            'date' => today()->toDateString(),
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($manager)->post("/day-offs/ad-hoc/{$request->id}/approve")->assertRedirect();
+
+        $this->actingAs($employee)
+            ->get('/my-schedule')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('MySchedule')
+                ->where('message', '尚無已發布班表'));
+    }
+
+    public function test_reviewed_ad_hoc_day_off_request_cannot_be_approved_again(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $request = AdHocDayOffRequest::create([
+            'employee_id' => Employee::factory()->create()->id,
+            'date' => today()->toDateString(),
+            'status' => 'approved',
+        ]);
+
+        $this->actingAs($manager)->post("/day-offs/ad-hoc/{$request->id}/approve")->assertStatus(422);
+
+        $this->assertDatabaseHas('ad_hoc_day_off_requests', [
+            'id' => $request->id,
+            'status' => 'approved',
+            'reviewed_by_employee_id' => null,
+        ]);
+    }
+
+    public function test_non_manager_cannot_reject_ad_hoc_day_off_request(): void
+    {
+        $employee = Employee::factory()->create(['employee_type' => 'part_time']);
+        $request = AdHocDayOffRequest::create([
+            'employee_id' => $employee->id,
+            'date' => today()->toDateString(),
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($employee)->post("/day-offs/ad-hoc/{$request->id}/reject")->assertForbidden();
+
+        $this->assertDatabaseHas('ad_hoc_day_off_requests', [
+            'id' => $request->id,
+            'status' => 'pending',
+            'reviewed_by_employee_id' => null,
+            'reviewed_at' => null,
+        ]);
+    }
+
+    public function test_manager_can_reject_pending_ad_hoc_day_off_request(): void
+    {
+        $employee = Employee::factory()->create();
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $request = AdHocDayOffRequest::create([
+            'employee_id' => $employee->id,
+            'date' => today()->toDateString(),
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($manager)->post("/day-offs/ad-hoc/{$request->id}/reject")->assertRedirect();
+
+        $request->refresh();
+        $this->assertSame('rejected', $request->status);
+        $this->assertSame($manager->id, $request->reviewed_by_employee_id);
+        $this->assertNotNull($request->reviewed_at);
+    }
+
+    public function test_rejected_ad_hoc_day_off_keeps_current_schedule_view(): void
+    {
+        $employee = Employee::factory()->create();
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $request = AdHocDayOffRequest::create([
+            'employee_id' => $employee->id,
+            'date' => today()->toDateString(),
+            'status' => 'pending',
+        ]);
+
+        $this->actingAs($manager)->post("/day-offs/ad-hoc/{$request->id}/reject")->assertRedirect();
+
+        $this->actingAs($employee)
+            ->get('/my-schedule')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('MySchedule')
+                ->where('message', '尚無已發布班表'));
+    }
+
+    public function test_reviewed_ad_hoc_day_off_request_cannot_be_rejected_again(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $request = AdHocDayOffRequest::create([
+            'employee_id' => Employee::factory()->create()->id,
+            'date' => today()->toDateString(),
+            'status' => 'rejected',
+        ]);
+
+        $this->actingAs($manager)->post("/day-offs/ad-hoc/{$request->id}/reject")->assertStatus(422);
+
+        $this->assertDatabaseHas('ad_hoc_day_off_requests', [
+            'id' => $request->id,
+            'status' => 'rejected',
+            'reviewed_by_employee_id' => null,
+        ]);
+    }
 }
