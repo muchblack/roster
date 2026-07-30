@@ -76,7 +76,7 @@ Route::post('/day-offs/ad-hoc', function (Request $request) {
 
     AdHocDayOffRequest::create([
         'employee_id' => $request->user()->id,
-        'date' => $data['date'],
+        'date' => $request->date('date')->toDateString(),
         'status' => 'pending',
     ]);
 

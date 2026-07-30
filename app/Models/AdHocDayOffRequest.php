@@ -11,7 +11,6 @@ class AdHocDayOffRequest extends Model
     protected function casts(): array
     {
         return [
-            'date' => 'date',
             'reviewed_at' => 'datetime',
         ];
     }
