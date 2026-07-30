@@ -41,6 +41,14 @@ Route::post('/day-offs/recurring', function (Request $request) {
     return back();
 })->middleware('auth');
 
+Route::delete('/day-offs/recurring/{rule}', function (Request $request, RecurringDayOffRule $rule) {
+    abort_unless($rule->employee_id === $request->user()->id, 403);
+
+    $rule->delete();
+
+    return back();
+})->middleware('auth');
+
 Route::post('/login', function (Request $request) {
     $credentials = $request->validate([
         'email' => ['required', 'email'],
