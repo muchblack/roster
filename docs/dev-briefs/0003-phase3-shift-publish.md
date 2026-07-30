@@ -182,7 +182,7 @@ Feature Test 斷言：
 - DB 中該 schedule 變為 `status=published`，`published_at` 不為 `null`。
 - 非管理職回 `403`，schedule 維持 `draft`。
 - 未登入導向 `/login`，schedule 維持 `draft`。
-- 重複發布 published schedule 不應改壞資料；建議回 redirect 且維持 `published`，但需列入 Ambiguities 由 Emperor 確認。
+- 重複發布 published schedule：冪等成功，response redirect，schedule 維持 `published`，`published_at` 保持原值不變（Emperor 已裁示，見 Ambiguities）。
 
 ### `GET /my-schedule`
 
@@ -193,7 +193,8 @@ Feature Test 斷言：
 Validation/Authorization：
 
 - 呼叫者必須登入。
-- 可接受 optional `month=YYYY-MM` query；若未提供，建議使用目前月份。此預設需列入 Ambiguities 由 Emperor 確認。
+- 可接受 optional `month=YYYY-MM` query；若未提供，預設使用目前月份（Emperor 已裁示，見 Ambiguities）。
+- 適用於 `published` 與已編輯過的 `published` schedule：一律讀取當下最新的 Shift 資料，不快取發布當下的快照（Emperor 已裁示，見 Ambiguities 第 1 項）。
 
 Feature Test 斷言：
 
@@ -231,7 +232,11 @@ Feature Test 斷言：
 22. `GET /my-schedule`：員工可看到 published schedule 中自己的 Shift。
 23. `GET /my-schedule`：員工看不到 published schedule 中其他員工的 Shift。
 24. `GET /my-schedule`：管理職作為員工只看到自己的 published Shift，不看到全店 Shift。
-25. `POST /schedules/{month}/publish`：重複發布 published schedule 的行為依 Emperor 決議補測。
+25. `POST /schedules/{month}/publish`：重複發布 published schedule 冪等成功，`published_at` 不變。
+26. `POST /schedules/{month}/shifts` / `DELETE /schedules/{month}/shifts/{shift}`：對已 `published` 的 schedule 一樣可以新增/移除 Shift，且 `/my-schedule` 立即反映最新結果。
+27. `POST /schedules/{month}/shifts`：指派對象在該日期有固定公休或已核准臨時公休命中時，Shift 仍成功寫入，response 帶軟性警示；無公休命中則不帶警示。
+28. `POST /day-offs/ad-hoc/{id}/approve`：核准前該員工該日期已有 Shift → 核准後該員工該日期所有 Shift 被刪除，`/my-schedule` 不再顯示。
+29. `POST /schedules/{month}/publish`：空月份（沒有任何 Shift）一樣可以成功發布。
 
 ## Acceptance Checklist
 
@@ -247,15 +252,18 @@ Feature Test 斷言：
 - Published schedule 會出現在員工 `/my-schedule`，且只顯示該員工自己的 Shift。
 - 不加入 ShiftSwapRequest、ConflictPair、自動排班建議、匯出、通知或計薪功能。
 
-## Ambiguities To Resolve
+## Ambiguities — Resolved by Emperor (2026-07-30)
 
-1. **發布後是否允許管理職編輯 Shift**：spec 說草稿發布後成為員工可見的正式班表，但沒有說 published schedule 是否可再新增/移除 Shift。若允許，需定義員工看到的是即時更新後結果；若不允許，`POST /schedules/{month}/shifts` 與 `DELETE /schedules/{month}/shifts/{shift}` 對 published schedule 應回 `422` 或 `403`。
-2. **重複發布 published Schedule 的行為**：應冪等成功、回 validation error，或回 `422`？建議 Emperor 決定。
-3. **`/my-schedule` 預設月份**：未提供 `month` query 時要看目前月份、下一個已發布月份，或最近一個已發布月份？本 brief 建議目前月份，但需確認。
-4. **`GET /schedules/{month}` response 形狀**：要用 Inertia page 還是 JSON-like Inertia props？Feature Test 只需固定外部可斷言資料，但實作前需與 UI 方向一致。
-5. **兼職整天班 warning 的傳遞方式**：建議用 redirect session `warning`，但如果前端會用 Inertia props 或 JSON partial response，需先統一測試斷言。
-6. **Phase 2 臨時公休核准後如何影響既有 Shift**：現在 Phase 3 將引入 `Shift`，核准臨時公休時應刪除該日期該員工所有 Shift、軟刪除、或加取消欄位？Phase 2 brief 曾保留為實作細節；此時會變成可觀察行為，需 Emperor 決定。
-7. **手動指派是否要檢查公休**：固定公休或已核准臨時公休是否阻擋管理職手動新增該日期 Shift？spec 明確說自動排班建議會考量公休，但沒有說手動指派要阻擋、警示或忽略。Phase 3 不應自行決定。
-8. **Schedule 是否可沒有 Shift 就發布**：Story 26 只說每月編制並發布，未定義空班表能否發布。
-9. **`month` path 格式**：建議 `YYYY-MM`，DB 存第一天日期 `YYYY-MM-01`。若 Emperor 偏好 `YYYY-MM-01` path 或其他格式，需在實作前固定。
-10. **Shift 移除策略**：本 brief 以 hard delete 規劃。若需要審計軌跡、復原或避免已發布班表歷史消失，需另定 soft delete/cancel flag。
+1. **發布後是否允許管理職編輯 Shift**：**允許**。`POST /schedules/{month}/shifts` 與 `DELETE /schedules/{month}/shifts/{shift}` 對 `published` 狀態的 schedule 一樣正常運作，不因發布而鎖定。員工端 `/my-schedule` 反映的是即時最新狀態，不是發布當下的快照。需補一組 TDD slice：published schedule 仍可新增/移除 Shift，且 `/my-schedule` 立即反映。
+2. **重複發布 published Schedule**：**冪等成功**。再次呼叫 `POST /schedules/{month}/publish` 時，schedule 維持 `published`，`published_at` 保持原值不變（不覆寫成新時間），response 正常 redirect，不視為錯誤。
+3. **`/my-schedule` 預設月份**：未帶 `month` query 時，預設**目前月份**（伺服器當下日期所在月份）。
+4. **手動指派是否要檢查公休**：**軟性警示，不阻擋**，沿用兼職整天班的既有模式（同一套 warning 機制／同一個 response 慣例，可合併或並列多筆警示）。指派對象若在該日期有固定公休命中或已核准的臨時公休，仍成功寫入 Shift，但 response 需帶可測的警示內容。需補 TDD slice：對有固定公休/已核准臨時公休的日期手動指派 Shift 成功寫入且帶警示；對照組（無公休）不帶警示。
+
+## Ambiguities — Left to Worker (implementation detail, no observable business difference or already covered by Phase 3's own conventions)
+
+5. **`GET /schedules/{month}` response 形狀**：跟隨 Inertia page 慣例（同 Phase 1/2 的 `Inertia::render`），Feature Test 斷言 props 內容即可，不需另外請示。
+6. **兼職整天班 warning 的傳遞方式**：用 redirect session `warning`（或等價機制），並比照本次「手動指派 vs 公休」的警示採用同一套傳遞方式，兩者合併使用同一個 warning 通道即可，不需分開設計。
+7. **Phase 2 臨時公休核准後如何影響既有 Shift**：現在 Shift 已存在，`POST /day-offs/ad-hoc/{id}/approve` 核准時，必須把該員工在該日期的所有 Shift **硬刪除**（與下一項的 Shift 移除策略一致），確保 `/my-schedule` 不再顯示。這是 Phase 3 需要補上的整合行為，寫在 Phase 2 route 的變更中，而非新開 route；需補 TDD slice 涵蓋「核准前有 Shift → 核准後 Shift 消失、`/my-schedule` 不再顯示」。
+8. **Schedule 是否可沒有 Shift 就發布**：**允許**，空班表（沒有任何 Shift 的月份）一樣可以正常發布，不加特殊擋檢查，維持流程單純。
+9. **`month` path 格式**：維持本 brief 建議的 `YYYY-MM`，DB 存 `YYYY-MM-01`。
+10. **Shift 移除策略**：維持本 brief 建議的 **hard delete**，spec 未要求出勤/計薪審計軌跡（明確 Out of Scope），不需要 soft delete 或取消欄位。
