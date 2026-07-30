@@ -1,10 +1,13 @@
 <?php
 
 use App\Models\Employee;
+use App\Models\AdHocDayOffRequest;
 use App\Models\RecurringDayOffRule;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 Route::get('/', function () {
@@ -45,6 +48,37 @@ Route::delete('/day-offs/recurring/{rule}', function (Request $request, Recurrin
     abort_unless($rule->employee_id === $request->user()->id, 403);
 
     $rule->delete();
+
+    return back();
+})->middleware('auth');
+
+Route::post('/day-offs/ad-hoc', function (Request $request) {
+    $validator = Validator::make($request->all(), [
+        'date' => ['required', 'date', 'after_or_equal:today'],
+    ]);
+
+    $validator->after(function ($validator) use ($request) {
+        if ($validator->errors()->has('date')) {
+            return;
+        }
+
+        $exists = AdHocDayOffRequest::where('employee_id', $request->user()->id)
+            ->whereDate('date', $request->date('date'))
+            ->whereIn('status', ['pending', 'approved'])
+            ->exists();
+
+        if ($exists) {
+            $validator->errors()->add('date', '已有待審核或已核准的臨時公休。');
+        }
+    });
+
+    $data = $validator->validate();
+
+    AdHocDayOffRequest::create([
+        'employee_id' => $request->user()->id,
+        'date' => $data['date'],
+        'status' => 'pending',
+    ]);
 
     return back();
 })->middleware('auth');
