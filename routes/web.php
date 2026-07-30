@@ -1,0 +1,48 @@
+<?php
+
+use App\Models\Employee;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
+
+Route::get('/', function () {
+    return Inertia::render('Login');
+});
+
+Route::get('/login', function () {
+    return Inertia::render('Login');
+})->name('login');
+
+Route::post('/employees', function (Request $request) {
+    abort_unless($request->user()?->employee_type === 'manager', 403);
+
+    Employee::create($request->validate([
+        'name' => ['required', 'string', 'max:255'],
+        'email' => ['required', 'email', 'max:255', 'unique:employees,email'],
+        'password' => ['required', 'string'],
+        'employee_type' => ['required', 'in:manager,full_time,part_time'],
+    ]));
+
+    return back();
+})->middleware('auth');
+
+Route::post('/login', function (Request $request) {
+    $credentials = $request->validate([
+        'email' => ['required', 'email'],
+        'password' => ['required', 'string'],
+    ]);
+
+    if (! auth()->attempt($credentials)) {
+        return back()->withErrors(['email' => '登入資訊不正確。']);
+    }
+
+    $request->session()->regenerate();
+
+    return redirect('/my-schedule');
+});
+
+Route::get('/my-schedule', function () {
+    return Inertia::render('MySchedule', [
+        'message' => '尚無已發布班表',
+    ]);
+})->middleware('auth');
