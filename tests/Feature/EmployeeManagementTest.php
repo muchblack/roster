@@ -58,6 +58,19 @@ class EmployeeManagementTest extends TestCase
         $this->assertDatabaseMissing('employees', ['email' => 'new@example.com']);
     }
 
+    public function test_duplicate_email_shows_traditional_chinese_error(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        Employee::factory()->create(['email' => 'taken@example.com']);
+
+        $this->actingAs($manager)->post('/employees', [
+            'name' => 'New Employee',
+            'email' => 'taken@example.com',
+            'password' => 'password',
+            'employee_type' => 'part_time',
+        ])->assertSessionHasErrors(['email' => '此 Email 已被使用。']);
+    }
+
     public function test_guest_cannot_view_employees(): void
     {
         $this->get('/employees')->assertRedirect('/login');

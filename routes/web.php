@@ -39,6 +39,8 @@ Route::post('/employees', function (Request $request) {
         'email' => ['required', 'email', 'max:255', 'unique:employees,email'],
         'password' => ['required', 'string'],
         'employee_type' => ['required', 'in:manager,full_time,part_time'],
+    ], [
+        'email.unique' => '此 Email 已被使用。',
     ]));
 
     return back();
