@@ -154,12 +154,12 @@ class ScheduleShiftTest extends TestCase
                 ->where('employees.1.employee_type', $employee->employee_type));
     }
 
-    public function test_my_schedule_hides_draft_and_shows_published_own_shifts_only(): void
+    public function test_my_schedule_hides_draft_and_shows_all_published_shifts(): void
     {
         $employee = Employee::factory()->create();
-        $other = Employee::factory()->create();
+        $other = Employee::factory()->create(['name' => 'Other Employee']);
         $own = $this->shiftFor($employee, '2026-08-15', 'morning');
-        $this->shiftFor($other, '2026-08-15', 'evening');
+        $otherShift = $this->shiftFor($other, '2026-08-16', 'evening');
 
         $this->actingAs($employee)->get('/my-schedule?month=2026-08')
             ->assertOk()
@@ -172,10 +172,13 @@ class ScheduleShiftTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('MySchedule')
                 ->where('message', null)
-                ->has('shifts', 1)
+                ->has('shifts', 2)
                 ->where('shifts.0.id', $own->id)
                 ->where('shifts.0.employee_id', $employee->id)
-                ->where('shifts.0.employee_name', $employee->name));
+                ->where('shifts.0.employee_name', $employee->name)
+                ->where('shifts.1.id', $otherShift->id)
+                ->where('shifts.1.employee_id', $other->id)
+                ->where('shifts.1.employee_name', 'Other Employee'));
     }
 
     public function test_manager_my_schedule_hides_draft_shifts(): void
@@ -275,16 +278,16 @@ class ScheduleShiftTest extends TestCase
 
         $employeeShift = Shift::where('employee_id', $employee->id)->firstOrFail();
         $this->actingAs($manager)->get('/my-schedule?month=2026-08')->assertInertia(fn (Assert $page) => $page->has('shifts', 2));
-        $this->actingAs($employee)->get('/my-schedule?month=2026-08')->assertInertia(fn (Assert $page) => $page
-            ->has('shifts', 1)
-            ->where('shifts.0.employee_id', $employee->id));
+        $this->actingAs($employee)->get('/my-schedule?month=2026-08')->assertInertia(fn (Assert $page) => $page->has('shifts', 2));
 
         $this->actingAs($manager)->delete("/schedules/2026-08/shifts/{$employeeShift->id}")->assertRedirect();
 
         $this->actingAs($manager)->get('/my-schedule?month=2026-08')->assertInertia(fn (Assert $page) => $page
             ->has('shifts', 1)
             ->where('shifts.0.employee_id', $other->id));
-        $this->actingAs($employee)->get('/my-schedule?month=2026-08')->assertInertia(fn (Assert $page) => $page->where('shifts', []));
+        $this->actingAs($employee)->get('/my-schedule?month=2026-08')->assertInertia(fn (Assert $page) => $page
+            ->has('shifts', 1)
+            ->where('shifts.0.employee_id', $other->id));
     }
 
     public function test_empty_schedule_can_be_published(): void

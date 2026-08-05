@@ -713,7 +713,6 @@ Route::get('/my-schedule', function (Request $request) {
     $month = $request->query('month', now()->format('Y-m'));
     $shifts = Shift::query()
         ->with('employee:id,name')
-        ->when($request->user()->employee_type !== 'manager', fn ($query) => $query->where('employee_id', $request->user()->id))
         ->whereHas('schedule', fn ($query) => $query
             ->where('month', $month.'-01')
             ->where('status', 'published'))

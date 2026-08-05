@@ -492,7 +492,7 @@ class AutoScheduleSuggestionTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('message', null)
-                ->has('shifts', 31));
+                ->has('shifts', 62));
     }
 
     public function test_auto_schedule_results_can_be_manually_adjusted_with_existing_shift_routes(): void
