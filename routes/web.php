@@ -57,6 +57,48 @@ Route::delete('/day-offs/recurring/{rule}', function (Request $request, Recurrin
     return back();
 })->middleware('auth');
 
+$pendingReviews = function (Request $request) {
+    abort_unless($request->user()?->employee_type === 'manager', 403);
+
+    $shiftSwapRequests = ShiftSwapRequest::with(['sourceShift:id,date,slot', 'targetShift:id,date,slot'])
+        ->where('status', 'pending')
+        ->orderBy('id')
+        ->get();
+    $requestingEmployeeNames = Employee::whereKey($shiftSwapRequests->pluck('requesting_employee_id'))
+        ->pluck('name', 'id');
+
+    return Inertia::render('PendingReviews', [
+        'adHocDayOffRequests' => AdHocDayOffRequest::query()
+            ->join('employees', 'employees.id', '=', 'ad_hoc_day_off_requests.employee_id')
+            ->where('ad_hoc_day_off_requests.status', 'pending')
+            ->orderBy('ad_hoc_day_off_requests.date')
+            ->get([
+                'ad_hoc_day_off_requests.id',
+                'ad_hoc_day_off_requests.employee_id',
+                'employees.name as employee_name',
+                'ad_hoc_day_off_requests.date',
+            ]),
+        'shiftSwapRequests' => $shiftSwapRequests
+            ->map(fn (ShiftSwapRequest $swapRequest) => [
+                'id' => $swapRequest->id,
+                'mode' => $swapRequest->mode,
+                'requesting_employee_name' => $requestingEmployeeNames[$swapRequest->requesting_employee_id] ?? '',
+                'source' => [
+                    'date' => $swapRequest->sourceShift->date,
+                    'slot' => $swapRequest->sourceShift->slot,
+                ],
+                'target' => [
+                    'date' => $swapRequest->mode === 'swap' ? $swapRequest->targetShift->date : $swapRequest->target_date,
+                    'slot' => $swapRequest->mode === 'swap' ? $swapRequest->targetShift->slot : $swapRequest->target_slot,
+                ],
+            ])
+            ->values(),
+    ]);
+};
+
+Route::get('/day-offs/ad-hoc', $pendingReviews)->middleware('auth');
+Route::get('/shift-swaps', $pendingReviews)->middleware('auth');
+
 $dayOffWarnings = function (Employee $employee, string $date): array {
     $warnings = [];
     $day = CarbonImmutable::parse($date);
