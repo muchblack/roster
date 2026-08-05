@@ -351,6 +351,15 @@ Route::post('/schedules/{month}/auto-suggest', function (Request $request, strin
         'minimum_headcount' => ['required', 'integer', 'between:1,20'],
         'minimum_headcount_weight' => ['required', 'integer', 'between:0,100'],
         'fair_distribution_weight' => ['required', 'integer', 'between:0,100'],
+        'minimum_monthly_shifts' => ['required', 'integer', 'between:0,62'],
+        'minimum_shifts_weight' => ['required', 'integer', 'between:0,100'],
+    ], [
+        'minimum_monthly_shifts.required' => '最低工作班次為必填。',
+        'minimum_monthly_shifts.integer' => '最低工作班次必須是整數。',
+        'minimum_monthly_shifts.between' => '最低工作班次必須介於 0 到 62。',
+        'minimum_shifts_weight.required' => '最低工作班次權重為必填。',
+        'minimum_shifts_weight.integer' => '最低工作班次權重必須是整數。',
+        'minimum_shifts_weight.between' => '最低工作班次權重必須介於 0 到 100。',
     ]);
 
     $validator->after(function ($validator) use ($month, $request) {
@@ -358,7 +367,7 @@ Route::post('/schedules/{month}/auto-suggest', function (Request $request, strin
             return;
         }
 
-        if ((int) $request->minimum_headcount_weight + (int) $request->fair_distribution_weight === 0) {
+        if ((int) $request->minimum_headcount_weight + (int) $request->fair_distribution_weight + (int) $request->minimum_shifts_weight === 0) {
             $validator->errors()->add('weights', '至少一個自動排班建議權重必須大於 0。');
         }
 
@@ -396,8 +405,10 @@ Route::post('/schedules/{month}/auto-suggest', function (Request $request, strin
                     ->reject(fn (Employee $employee) => in_array($employee->id, $existingEmployeeIds, true))
                     ->map(function (Employee $employee) use ($autoScheduleConflictHit, $autoScheduleDayOffHit, $currentHeadcount, $data, $date, $maxMonthlyCount, $monthlyCounts, $slot) {
                         $fairnessScore = $maxMonthlyCount - ($monthlyCounts[$employee->id] ?? 0) + 1;
+                        $shiftFloorScore = max(0, (int) $data['minimum_monthly_shifts'] - ($monthlyCounts[$employee->id] ?? 0));
                         $score = (int) $data['minimum_headcount_weight'] * max(0, (int) $data['minimum_headcount'] - $currentHeadcount)
-                            + (int) $data['fair_distribution_weight'] * $fairnessScore;
+                            + (int) $data['fair_distribution_weight'] * $fairnessScore
+                            + (int) $data['minimum_shifts_weight'] * $shiftFloorScore;
 
                         if ($autoScheduleDayOffHit($employee, $date)) {
                             $score -= 1000;

@@ -35,6 +35,8 @@ const autoForm = useForm({
     minimum_headcount: 1,
     minimum_headcount_weight: 70,
     fair_distribution_weight: 30,
+    minimum_monthly_shifts: 0,
+    minimum_shifts_weight: 0,
 });
 
 const pad = (value) => String(value).padStart(2, '0');
@@ -114,8 +116,8 @@ const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { pre
                         v-model="form.slot"
                         class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
                     >
-                        <option value="morning">早班</option>
-                        <option value="evening">晚班</option>
+                        <option value="morning">早班（4 小時）</option>
+                        <option value="evening">晚班（4 小時）</option>
                     </select>
                     <p v-if="form.errors.slot" class="mt-1 text-sm text-red-600">{{ form.errors.slot }}</p>
                 </div>
@@ -152,7 +154,7 @@ const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { pre
 
             <section class="mt-6 rounded border border-zinc-200 bg-white p-4">
                 <h2 class="text-lg font-semibold">自動排班建議</h2>
-                <form class="mt-4 grid gap-4 md:grid-cols-4" @submit.prevent="suggest">
+                <form class="mt-4 grid gap-4 md:grid-cols-6" @submit.prevent="suggest">
                     <div>
                         <label class="block text-sm font-medium" for="minimum_headcount">最低出勤人數</label>
                         <input
@@ -190,6 +192,33 @@ const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { pre
                             max="100"
                         >
                         <p v-if="autoForm.errors.fair_distribution_weight" class="mt-1 text-sm text-red-600">{{ autoForm.errors.fair_distribution_weight }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium" for="minimum_monthly_shifts">最低工作班次</label>
+                        <input
+                            id="minimum_monthly_shifts"
+                            v-model="autoForm.minimum_monthly_shifts"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                            type="number"
+                            min="0"
+                            max="62"
+                        >
+                        <p class="mt-1 text-xs text-zinc-500">每班 4 小時</p>
+                        <p v-if="autoForm.errors.minimum_monthly_shifts" class="mt-1 text-sm text-red-600">{{ autoForm.errors.minimum_monthly_shifts }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium" for="minimum_shifts_weight">最低工作班次權重</label>
+                        <input
+                            id="minimum_shifts_weight"
+                            v-model="autoForm.minimum_shifts_weight"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                            type="number"
+                            min="0"
+                            max="100"
+                        >
+                        <p v-if="autoForm.errors.minimum_shifts_weight" class="mt-1 text-sm text-red-600">{{ autoForm.errors.minimum_shifts_weight }}</p>
                     </div>
 
                     <div class="flex items-end">
