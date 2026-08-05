@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { usePage } from '@inertiajs/vue3';
+import { useForm, usePage } from '@inertiajs/vue3';
 
 const props = defineProps({
     message: {
@@ -23,7 +23,19 @@ const currentEmployeeId = computed(() => page.props.auth?.employee?.id);
 const scheduleMonth = computed(() => props.month || new Date().toISOString().slice(0, 7));
 const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
 
+const shiftForm = useForm({
+    mode: 'swap',
+    source_shift_id: '',
+    target_shift_id: '',
+    target_date: `${scheduleMonth.value}-01`,
+    target_slot: 'morning',
+});
+const dayOffForm = useForm({
+    date: '',
+});
+
 const pad = (value) => String(value).padStart(2, '0');
+const slotLabel = (slot) => (slot === 'morning' ? '早班' : '晚班');
 const moveMonth = (offset) => {
     const [year, currentMonth] = scheduleMonth.value.split('-').map(Number);
     const date = new Date(year, currentMonth - 1 + offset, 1);
@@ -56,6 +68,30 @@ const shiftsByDateSlot = computed(() => props.shifts.reduce((groups, shift) => {
 }, {}));
 const shiftsFor = (date, slot) => shiftsByDateSlot.value[`${date}-${slot}`] || [];
 const isOwnShift = (shift) => shift.employee_id === currentEmployeeId.value;
+const ownShifts = computed(() => props.shifts.filter((shift) => shift.employee_id === currentEmployeeId.value));
+const otherShifts = computed(() => props.shifts.filter((shift) => shift.employee_id !== currentEmployeeId.value));
+const today = computed(() => {
+    const date = new Date();
+
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+});
+const submitShiftSwap = () => {
+    if (shiftForm.mode === 'swap') {
+        shiftForm.target_date = '';
+        shiftForm.target_slot = '';
+    } else {
+        shiftForm.target_shift_id = '';
+    }
+
+    shiftForm.post('/shift-swaps', {
+        preserveScroll: true,
+        onSuccess: () => shiftForm.reset(),
+    });
+};
+const submitDayOff = () => dayOffForm.post('/day-offs/ad-hoc', {
+    preserveScroll: true,
+    onSuccess: () => dayOffForm.reset(),
+});
 </script>
 
 <template>
@@ -96,7 +132,7 @@ const isOwnShift = (shift) => shift.employee_id === currentEmployeeId.value;
                         <template v-if="day.date">
                             <div class="font-medium">{{ day.day }}</div>
                             <div v-for="slot in ['morning', 'evening']" :key="slot" class="mt-3">
-                                <div class="text-xs text-zinc-500">{{ slot === 'morning' ? '早班' : '晚班' }}</div>
+                                <div class="text-xs text-zinc-500">{{ slotLabel(slot) }}</div>
                                 <div class="mt-1 space-y-1">
                                     <div
                                         v-for="shift in shiftsFor(day.date, slot)"
@@ -112,6 +148,117 @@ const isOwnShift = (shift) => shift.employee_id === currentEmployeeId.value;
                     </div>
                 </div>
             </div>
+
+            <section class="mt-6 rounded border border-zinc-200 bg-white p-4">
+                <h2 class="text-lg font-semibold">調班申請</h2>
+                <form class="mt-4 grid gap-4 md:grid-cols-4" @submit.prevent="submitShiftSwap">
+                    <div>
+                        <label class="block text-sm font-medium" for="source_shift_id">我的班次</label>
+                        <select
+                            id="source_shift_id"
+                            v-model="shiftForm.source_shift_id"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                        >
+                            <option value="">選擇班次</option>
+                            <option v-for="shift in ownShifts" :key="shift.id" :value="shift.id">
+                                {{ shift.date }} {{ slotLabel(shift.slot) }}
+                            </option>
+                        </select>
+                        <p v-if="shiftForm.errors.source_shift_id" class="mt-1 text-sm text-red-600">{{ shiftForm.errors.source_shift_id }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium" for="mode">模式</label>
+                        <select
+                            id="mode"
+                            v-model="shiftForm.mode"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                        >
+                            <option value="swap">交換班次</option>
+                            <option value="reassign">改派班次</option>
+                        </select>
+                        <p v-if="shiftForm.errors.mode" class="mt-1 text-sm text-red-600">{{ shiftForm.errors.mode }}</p>
+                    </div>
+
+                    <div v-if="shiftForm.mode === 'swap'">
+                        <label class="block text-sm font-medium" for="target_shift_id">對方班次</label>
+                        <select
+                            id="target_shift_id"
+                            v-model="shiftForm.target_shift_id"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                        >
+                            <option value="">選擇班次</option>
+                            <option v-for="shift in otherShifts" :key="shift.id" :value="shift.id">
+                                {{ shift.employee_name }}・{{ shift.date }} {{ slotLabel(shift.slot) }}
+                            </option>
+                        </select>
+                        <p v-if="shiftForm.errors.target_shift_id" class="mt-1 text-sm text-red-600">{{ shiftForm.errors.target_shift_id }}</p>
+                    </div>
+
+                    <template v-else>
+                        <div>
+                            <label class="block text-sm font-medium" for="target_date">目標日期</label>
+                            <input
+                                id="target_date"
+                                v-model="shiftForm.target_date"
+                                class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                                type="date"
+                            >
+                            <p v-if="shiftForm.errors.target_date" class="mt-1 text-sm text-red-600">{{ shiftForm.errors.target_date }}</p>
+                        </div>
+
+                        <div>
+                            <label class="block text-sm font-medium" for="target_slot">目標班次</label>
+                            <select
+                                id="target_slot"
+                                v-model="shiftForm.target_slot"
+                                class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                            >
+                                <option value="morning">早班</option>
+                                <option value="evening">晚班</option>
+                            </select>
+                            <p v-if="shiftForm.errors.target_slot" class="mt-1 text-sm text-red-600">{{ shiftForm.errors.target_slot }}</p>
+                        </div>
+                    </template>
+
+                    <div class="flex items-end">
+                        <button
+                            class="w-full rounded bg-zinc-950 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-zinc-400"
+                            type="submit"
+                            :disabled="shiftForm.processing"
+                        >
+                            送出
+                        </button>
+                    </div>
+                </form>
+            </section>
+
+            <section class="mt-6 rounded border border-zinc-200 bg-white p-4">
+                <h2 class="text-lg font-semibold">臨時公休申請</h2>
+                <form class="mt-4 grid gap-4 md:grid-cols-2" @submit.prevent="submitDayOff">
+                    <div>
+                        <label class="block text-sm font-medium" for="day_off_date">日期</label>
+                        <input
+                            id="day_off_date"
+                            v-model="dayOffForm.date"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                            type="date"
+                            :min="today"
+                        >
+                        <p v-if="dayOffForm.errors.date" class="mt-1 text-sm text-red-600">{{ dayOffForm.errors.date }}</p>
+                    </div>
+
+                    <div class="flex items-end">
+                        <button
+                            class="w-full rounded bg-zinc-950 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-zinc-400"
+                            type="submit"
+                            :disabled="dayOffForm.processing"
+                        >
+                            送出
+                        </button>
+                    </div>
+                </form>
+            </section>
         </section>
     </main>
 </template>
