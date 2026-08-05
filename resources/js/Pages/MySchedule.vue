@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { router, useForm, usePage } from '@inertiajs/vue3';
+import { useMonthCalendar, weekdays } from '../composables/useMonthCalendar';
 
 const props = defineProps({
     message: {
@@ -21,7 +22,8 @@ const page = usePage();
 const isManager = computed(() => page.props.auth?.employee?.employee_type === 'manager');
 const currentEmployeeId = computed(() => page.props.auth?.employee?.id);
 const scheduleMonth = computed(() => props.month || new Date().toISOString().slice(0, 7));
-const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+const shiftsProp = computed(() => props.shifts);
+const { days, shiftsFor } = useMonthCalendar(scheduleMonth, shiftsProp);
 
 const shiftForm = useForm({
     mode: 'swap',
@@ -42,31 +44,6 @@ const moveMonth = (offset) => {
 
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
 };
-const days = computed(() => {
-    const [year, currentMonth] = scheduleMonth.value.split('-').map(Number);
-    const first = new Date(year, currentMonth - 1, 1);
-    const lastDate = new Date(year, currentMonth, 0).getDate();
-    const blanks = Array.from({ length: first.getDay() }, (_, index) => ({ key: `blank-${index}` }));
-    const dates = Array.from({ length: lastDate }, (_, index) => {
-        const day = index + 1;
-
-        return {
-            key: `${scheduleMonth.value}-${pad(day)}`,
-            day,
-            date: `${scheduleMonth.value}-${pad(day)}`,
-        };
-    });
-
-    return [...blanks, ...dates];
-});
-const shiftsByDateSlot = computed(() => props.shifts.reduce((groups, shift) => {
-    const key = `${shift.date}-${shift.slot}`;
-    groups[key] = groups[key] || [];
-    groups[key].push(shift);
-
-    return groups;
-}, {}));
-const shiftsFor = (date, slot) => shiftsByDateSlot.value[`${date}-${slot}`] || [];
 const isOwnShift = (shift) => shift.employee_id === currentEmployeeId.value;
 const ownShifts = computed(() => props.shifts.filter((shift) => shift.employee_id === currentEmployeeId.value));
 const otherShifts = computed(() => props.shifts.filter((shift) => shift.employee_id !== currentEmployeeId.value));

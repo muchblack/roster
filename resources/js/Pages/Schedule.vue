@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue';
 import { router, useForm, usePage } from '@inertiajs/vue3';
+import { useMonthCalendar, weekdays } from '../composables/useMonthCalendar';
 
 const props = defineProps({
     schedule: {
@@ -22,7 +23,8 @@ const month = computed(() => props.schedule.month.slice(0, 7));
 const warnings = computed(() => page.props.flash?.warning || []);
 const autoSummary = computed(() => page.props.flash?.auto_schedule_summary);
 const isPublished = computed(() => props.schedule.status === 'published');
-const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
+const shiftsProp = computed(() => props.shifts);
+const { days, shiftsFor } = useMonthCalendar(month, shiftsProp);
 
 const form = useForm({
     date: `${month.value}-01`,
@@ -47,32 +49,6 @@ const lastDay = computed(() => {
 
     return `${month.value}-${pad(new Date(year, currentMonth, 0).getDate())}`;
 });
-const days = computed(() => {
-    const [year, currentMonth] = month.value.split('-').map(Number);
-    const first = new Date(year, currentMonth - 1, 1);
-    const lastDate = new Date(year, currentMonth, 0).getDate();
-    const blanks = Array.from({ length: first.getDay() }, (_, index) => ({ key: `blank-${index}` }));
-    const dates = Array.from({ length: lastDate }, (_, index) => {
-        const day = index + 1;
-
-        return {
-            key: `${month.value}-${pad(day)}`,
-            day,
-            date: `${month.value}-${pad(day)}`,
-        };
-    });
-
-    return [...blanks, ...dates];
-});
-const shiftsByDateSlot = computed(() => props.shifts.reduce((groups, shift) => {
-    const key = `${shift.date}-${shift.slot}`;
-    groups[key] = groups[key] || [];
-    groups[key].push(shift);
-
-    return groups;
-}, {}));
-const shiftsFor = (date, slot) => shiftsByDateSlot.value[`${date}-${slot}`] || [];
-
 const slotLabel = (slot) => (slot === 'morning' ? '早班' : '晚班');
 const submit = () => form.post(`/schedules/${month.value}/shifts`, {
     preserveScroll: true,
