@@ -22,6 +22,7 @@ const month = computed(() => props.schedule.month.slice(0, 7));
 const warnings = computed(() => page.props.flash?.warning || []);
 const autoSummary = computed(() => page.props.flash?.auto_schedule_summary);
 const isPublished = computed(() => props.schedule.status === 'published');
+const weekdays = ['日', '一', '二', '三', '四', '五', '六'];
 
 const form = useForm({
     date: `${month.value}-01`,
@@ -46,6 +47,31 @@ const lastDay = computed(() => {
 
     return `${month.value}-${pad(new Date(year, currentMonth, 0).getDate())}`;
 });
+const days = computed(() => {
+    const [year, currentMonth] = month.value.split('-').map(Number);
+    const first = new Date(year, currentMonth - 1, 1);
+    const lastDate = new Date(year, currentMonth, 0).getDate();
+    const blanks = Array.from({ length: first.getDay() }, (_, index) => ({ key: `blank-${index}` }));
+    const dates = Array.from({ length: lastDate }, (_, index) => {
+        const day = index + 1;
+
+        return {
+            key: `${month.value}-${pad(day)}`,
+            day,
+            date: `${month.value}-${pad(day)}`,
+        };
+    });
+
+    return [...blanks, ...dates];
+});
+const shiftsByDateSlot = computed(() => props.shifts.reduce((groups, shift) => {
+    const key = `${shift.date}-${shift.slot}`;
+    groups[key] = groups[key] || [];
+    groups[key].push(shift);
+
+    return groups;
+}, {}));
+const shiftsFor = (date, slot) => shiftsByDateSlot.value[`${date}-${slot}`] || [];
 
 const slotLabel = (slot) => (slot === 'morning' ? '早班' : '晚班');
 const submit = () => form.post(`/schedules/${month.value}/shifts`, {
@@ -216,29 +242,33 @@ const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { pre
             </section>
 
             <div class="mt-6 overflow-hidden rounded border border-zinc-200 bg-white">
-                <table class="w-full text-left text-sm">
-                    <thead class="bg-zinc-100 text-zinc-600">
-                        <tr>
-                            <th class="px-4 py-3 font-medium">日期</th>
-                            <th class="px-4 py-3 font-medium">班次</th>
-                            <th class="px-4 py-3 font-medium">員工</th>
-                            <th class="px-4 py-3 font-medium">操作</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <tr v-for="shift in shifts" :key="shift.id" class="border-t border-zinc-100">
-                            <td class="px-4 py-3">{{ shift.date }}</td>
-                            <td class="px-4 py-3">{{ slotLabel(shift.slot) }}</td>
-                            <td class="px-4 py-3">{{ shift.employee_name }}</td>
-                            <td class="px-4 py-3">
-                                <button class="text-sm text-red-600" type="button" @click="removeShift(shift)">移除</button>
-                            </td>
-                        </tr>
-                        <tr v-if="shifts.length === 0">
-                            <td class="px-4 py-6 text-zinc-500" colspan="4">尚無班次</td>
-                        </tr>
-                    </tbody>
-                </table>
+                <div class="grid grid-cols-7 bg-zinc-100 text-center text-xs font-medium text-zinc-600">
+                    <div v-for="weekday in weekdays" :key="weekday" class="px-2 py-3">{{ weekday }}</div>
+                </div>
+                <div class="grid grid-cols-7">
+                    <div
+                        v-for="day in days"
+                        :key="day.key"
+                        class="min-h-32 border-t border-zinc-100 p-2 text-sm [&:not(:nth-child(7n+1))]:border-l"
+                    >
+                        <template v-if="day.date">
+                            <div class="font-medium">{{ day.day }}</div>
+                            <div v-for="slot in ['morning', 'evening']" :key="slot" class="mt-3">
+                                <div class="text-xs text-zinc-500">{{ slotLabel(slot) }}</div>
+                                <div class="mt-1 space-y-1">
+                                    <div
+                                        v-for="shift in shiftsFor(day.date, slot)"
+                                        :key="shift.id"
+                                        class="flex items-center justify-between gap-1 rounded border border-zinc-200 bg-zinc-50 px-2 py-1 text-xs text-zinc-700"
+                                    >
+                                        <span>{{ shift.employee_name }}</span>
+                                        <button class="text-red-600" type="button" @click="removeShift(shift)">移除</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
             </div>
         </section>
     </main>
