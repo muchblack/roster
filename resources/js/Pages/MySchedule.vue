@@ -234,7 +234,7 @@ const submitDayOff = () => dayOffForm.post('/day-offs/ad-hoc', {
             </section>
 
             <section class="mt-6 rounded border border-zinc-200 bg-white p-4">
-                <h2 class="text-lg font-semibold">臨時公休申請</h2>
+                <h2 class="text-lg font-semibold">臨時請假申請</h2>
                 <form class="mt-4 grid gap-4 md:grid-cols-2" @submit.prevent="submitDayOff">
                     <div>
                         <label class="block text-sm font-medium" for="day_off_date">日期</label>

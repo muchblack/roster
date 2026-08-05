@@ -149,11 +149,11 @@ $dayOffWarnings = function (Employee $employee, string $date): array {
         ->exists();
 
     if ($recurringHit) {
-        $warnings[] = '員工該日有固定公休。';
+        $warnings[] = '員工該日有固定請假。';
     }
 
     if (AdHocDayOffRequest::where('employee_id', $employee->id)->whereDate('date', $date)->where('status', 'approved')->exists()) {
-        $warnings[] = '員工該日有已核准臨時公休。';
+        $warnings[] = '員工該日有已核准臨時請假。';
     }
 
     return $warnings;
@@ -638,7 +638,7 @@ Route::post('/day-offs/ad-hoc', function (Request $request) {
             ->exists();
 
         if ($exists) {
-            $validator->errors()->add('date', '已有待審核或已核准的臨時公休。');
+            $validator->errors()->add('date', '已有待審核或已核准的臨時請假。');
         }
     });
 

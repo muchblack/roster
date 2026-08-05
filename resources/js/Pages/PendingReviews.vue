@@ -24,14 +24,14 @@ const reviewSwap = (request, status) => router.post(`/shift-swaps/${request.id}/
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
                     <h1 class="text-2xl font-semibold">待審核</h1>
-                    <p class="mt-2 text-sm text-zinc-600">臨時公休與調班申請</p>
+                    <p class="mt-2 text-sm text-zinc-600">臨時請假與調班申請</p>
                 </div>
                 <a class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm" href="/my-schedule">回我的班表</a>
             </div>
 
             <section class="mt-6 rounded border border-zinc-200 bg-white">
                 <div class="border-b border-zinc-100 px-4 py-3">
-                    <h2 class="font-semibold">臨時公休待審核</h2>
+                    <h2 class="font-semibold">臨時請假待審核</h2>
                 </div>
                 <p v-if="adHocDayOffRequests.length === 0" class="px-4 py-6 text-sm text-zinc-500">目前沒有待審核項目</p>
                 <ul v-else class="divide-y divide-zinc-100">

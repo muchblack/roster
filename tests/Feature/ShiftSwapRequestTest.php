@@ -476,7 +476,7 @@ class ShiftSwapRequestTest extends TestCase
 
         $this->actingAs($manager)->post("/shift-swaps/{$request->id}/approve")
             ->assertRedirect()
-            ->assertSessionHas('warning', fn (array $warnings) => in_array('員工該日有固定公休。', $warnings, true)
+            ->assertSessionHas('warning', fn (array $warnings) => in_array('員工該日有固定請假。', $warnings, true)
                 && in_array('兼職員工同日早班與晚班皆已指派。', $warnings, true));
 
         $this->assertDatabaseHas('shifts', ['id' => $source->id, 'employee_id' => $employee->id, 'date' => '2026-08-20', 'slot' => 'evening']);
