@@ -36,6 +36,25 @@ Route::post('/employees', function (Request $request) {
     return back();
 })->middleware('auth');
 
+Route::get('/conflict-pairs', function (Request $request) {
+    abort_unless($request->user()?->employee_type === 'manager', 403);
+
+    return Inertia::render('ConflictPairs', [
+        'conflictPairs' => ConflictPair::query()
+            ->join('employees as employee_a', 'employee_a.id', '=', 'conflict_pairs.employee_a_id')
+            ->join('employees as employee_b', 'employee_b.id', '=', 'conflict_pairs.employee_b_id')
+            ->orderBy('conflict_pairs.id')
+            ->get([
+                'conflict_pairs.id',
+                'conflict_pairs.employee_a_id',
+                'employee_a.name as employee_a_name',
+                'conflict_pairs.employee_b_id',
+                'employee_b.name as employee_b_name',
+            ]),
+        'employees' => Employee::orderBy('id')->get(['id', 'name', 'employee_type']),
+    ]);
+})->middleware('auth');
+
 Route::post('/day-offs/recurring', function (Request $request) {
     RecurringDayOffRule::create([
         'employee_id' => $request->user()->id,

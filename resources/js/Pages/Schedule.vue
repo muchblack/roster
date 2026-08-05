@@ -67,6 +67,7 @@ const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { pre
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <a class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm" href="/day-offs/ad-hoc">待審核</a>
+                    <a class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm" href="/conflict-pairs">排班衝突設定</a>
                     <a class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm" :href="`/schedules/${moveMonth(-1)}`">上一月</a>
                     <a class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm" :href="`/schedules/${moveMonth(1)}`">下一月</a>
                     <a
