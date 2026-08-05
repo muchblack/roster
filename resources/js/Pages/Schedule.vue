@@ -20,12 +20,18 @@ const props = defineProps({
 const page = usePage();
 const month = computed(() => props.schedule.month.slice(0, 7));
 const warnings = computed(() => page.props.flash?.warning || []);
+const autoSummary = computed(() => page.props.flash?.auto_schedule_summary);
 const isPublished = computed(() => props.schedule.status === 'published');
 
 const form = useForm({
     date: `${month.value}-01`,
     slot: 'morning',
     employee_id: '',
+});
+const autoForm = useForm({
+    minimum_headcount: 1,
+    minimum_headcount_weight: 70,
+    fair_distribution_weight: 30,
 });
 
 const pad = (value) => String(value).padStart(2, '0');
@@ -42,7 +48,11 @@ const lastDay = computed(() => {
 });
 
 const slotLabel = (slot) => (slot === 'morning' ? '早班' : '晚班');
-const submit = () => form.post(`/schedules/${month.value}/shifts`, { preserveScroll: true });
+const submit = () => form.post(`/schedules/${month.value}/shifts`, {
+    preserveScroll: true,
+    onSuccess: () => form.reset('employee_id'),
+});
+const suggest = () => autoForm.post(`/schedules/${month.value}/auto-suggest`, { preserveScroll: true });
 const removeShift = (shift) => router.delete(`/schedules/${month.value}/shifts/${shift.id}`, { preserveScroll: true });
 const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { preserveScroll: true });
 </script>
@@ -133,6 +143,73 @@ const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { pre
             <ul v-if="warnings.length" class="mt-4 rounded border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
                 <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
             </ul>
+
+            <section class="mt-6 rounded border border-zinc-200 bg-white p-4">
+                <h2 class="text-lg font-semibold">自動排班建議</h2>
+                <form class="mt-4 grid gap-4 md:grid-cols-4" @submit.prevent="suggest">
+                    <div>
+                        <label class="block text-sm font-medium" for="minimum_headcount">最低出勤人數</label>
+                        <input
+                            id="minimum_headcount"
+                            v-model="autoForm.minimum_headcount"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                            type="number"
+                            min="1"
+                            max="20"
+                        >
+                        <p v-if="autoForm.errors.minimum_headcount" class="mt-1 text-sm text-red-600">{{ autoForm.errors.minimum_headcount }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium" for="minimum_headcount_weight">出勤權重</label>
+                        <input
+                            id="minimum_headcount_weight"
+                            v-model="autoForm.minimum_headcount_weight"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                            type="number"
+                            min="0"
+                            max="100"
+                        >
+                        <p v-if="autoForm.errors.minimum_headcount_weight" class="mt-1 text-sm text-red-600">{{ autoForm.errors.minimum_headcount_weight }}</p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium" for="fair_distribution_weight">平均分配權重</label>
+                        <input
+                            id="fair_distribution_weight"
+                            v-model="autoForm.fair_distribution_weight"
+                            class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                            type="number"
+                            min="0"
+                            max="100"
+                        >
+                        <p v-if="autoForm.errors.fair_distribution_weight" class="mt-1 text-sm text-red-600">{{ autoForm.errors.fair_distribution_weight }}</p>
+                    </div>
+
+                    <div class="flex items-end">
+                        <button
+                            class="w-full rounded bg-zinc-950 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-zinc-400"
+                            type="submit"
+                            :disabled="autoForm.processing"
+                        >
+                            產生建議
+                        </button>
+                    </div>
+                </form>
+
+                <p v-if="autoForm.errors.weights" class="mt-3 text-sm text-red-600">{{ autoForm.errors.weights }}</p>
+                <p v-if="autoForm.errors.schedule" class="mt-3 text-sm text-red-600">{{ autoForm.errors.schedule }}</p>
+
+                <div v-if="autoSummary" class="mt-4 rounded border border-zinc-200 p-4 text-sm">
+                    <p class="font-medium">新增 {{ autoSummary.created_shift_count }} 筆班次</p>
+                    <ul v-if="autoSummary.shortfalls.length" class="mt-3 divide-y divide-zinc-100">
+                        <li v-for="shortfall in autoSummary.shortfalls" :key="`${shortfall.date}-${shortfall.slot}`" class="py-2">
+                            {{ shortfall.date }} {{ slotLabel(shortfall.slot) }}：{{ shortfall.assigned }} / {{ shortfall.minimum_headcount }}
+                        </li>
+                    </ul>
+                    <p v-else class="mt-2 text-zinc-600">沒有缺額。</p>
+                </div>
+            </section>
 
             <div class="mt-6 overflow-hidden rounded border border-zinc-200 bg-white">
                 <table class="w-full text-left text-sm">
