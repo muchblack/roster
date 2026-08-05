@@ -21,6 +21,10 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'employee' => $request->user()?->only('id', 'name', 'email', 'employee_type'),
             ],
+            'flash' => [
+                'warning' => fn () => $request->session()->get('warning'),
+                'auto_schedule_summary' => fn () => $request->session()->get('auto_schedule_summary'),
+            ],
         ];
     }
 }

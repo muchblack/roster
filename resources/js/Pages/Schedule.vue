@@ -1,7 +1,14 @@
 <script setup>
-defineProps({
+import { computed } from 'vue';
+import { router, useForm, usePage } from '@inertiajs/vue3';
+
+const props = defineProps({
     schedule: {
         type: Object,
+        required: true,
+    },
+    employees: {
+        type: Array,
         required: true,
     },
     shifts: {
@@ -9,13 +16,123 @@ defineProps({
         required: true,
     },
 });
+
+const page = usePage();
+const month = computed(() => props.schedule.month.slice(0, 7));
+const warnings = computed(() => page.props.flash?.warning || []);
+const isPublished = computed(() => props.schedule.status === 'published');
+
+const form = useForm({
+    date: `${month.value}-01`,
+    slot: 'morning',
+    employee_id: '',
+});
+
+const pad = (value) => String(value).padStart(2, '0');
+const moveMonth = (offset) => {
+    const [year, currentMonth] = month.value.split('-').map(Number);
+    const date = new Date(year, currentMonth - 1 + offset, 1);
+
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}`;
+};
+const lastDay = computed(() => {
+    const [year, currentMonth] = month.value.split('-').map(Number);
+
+    return `${month.value}-${pad(new Date(year, currentMonth, 0).getDate())}`;
+});
+
+const slotLabel = (slot) => (slot === 'morning' ? '早班' : '晚班');
+const submit = () => form.post(`/schedules/${month.value}/shifts`, { preserveScroll: true });
+const removeShift = (shift) => router.delete(`/schedules/${month.value}/shifts/${shift.id}`, { preserveScroll: true });
+const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { preserveScroll: true });
 </script>
 
 <template>
     <main class="min-h-screen bg-zinc-50 px-6 py-10 text-zinc-950">
         <section class="mx-auto max-w-5xl">
-            <h1 class="text-2xl font-semibold">班表管理</h1>
-            <p class="mt-2 text-sm text-zinc-600">{{ schedule.month }} · {{ schedule.status }}</p>
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h1 class="text-2xl font-semibold">班表管理</h1>
+                    <p class="mt-2 text-sm text-zinc-600">{{ month }} · {{ schedule.status }}</p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                    <a class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm" :href="`/schedules/${moveMonth(-1)}`">上一月</a>
+                    <a class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm" :href="`/schedules/${moveMonth(1)}`">下一月</a>
+                    <a
+                        v-if="isPublished"
+                        class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm"
+                        :href="`/schedules/${month}/export`"
+                    >
+                        匯出 CSV
+                    </a>
+                    <button
+                        v-if="!isPublished"
+                        class="rounded bg-zinc-950 px-3 py-2 text-sm font-medium text-white"
+                        type="button"
+                        @click="publish"
+                    >
+                        發布
+                    </button>
+                    <span v-else class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-600">已發布</span>
+                </div>
+            </div>
+
+            <form class="mt-6 grid gap-4 rounded border border-zinc-200 bg-white p-4 md:grid-cols-4" @submit.prevent="submit">
+                <div>
+                    <label class="block text-sm font-medium" for="date">日期</label>
+                    <input
+                        id="date"
+                        v-model="form.date"
+                        class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                        type="date"
+                        :min="`${month}-01`"
+                        :max="lastDay"
+                    >
+                    <p v-if="form.errors.date" class="mt-1 text-sm text-red-600">{{ form.errors.date }}</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium" for="slot">班次</label>
+                    <select
+                        id="slot"
+                        v-model="form.slot"
+                        class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                    >
+                        <option value="morning">早班</option>
+                        <option value="evening">晚班</option>
+                    </select>
+                    <p v-if="form.errors.slot" class="mt-1 text-sm text-red-600">{{ form.errors.slot }}</p>
+                </div>
+
+                <div>
+                    <label class="block text-sm font-medium" for="employee_id">員工</label>
+                    <select
+                        id="employee_id"
+                        v-model="form.employee_id"
+                        class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
+                    >
+                        <option value="">選擇員工</option>
+                        <option v-for="employee in employees" :key="employee.id" :value="employee.id">
+                            {{ employee.name }}
+                        </option>
+                    </select>
+                    <p v-if="form.errors.employee_id" class="mt-1 text-sm text-red-600">{{ form.errors.employee_id }}</p>
+                </div>
+
+                <div class="flex items-end">
+                    <button
+                        class="w-full rounded bg-zinc-950 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:bg-zinc-400"
+                        type="submit"
+                        :disabled="form.processing"
+                    >
+                        指派
+                    </button>
+                </div>
+            </form>
+
+            <ul v-if="warnings.length" class="mt-4 rounded border border-zinc-200 bg-white p-4 text-sm text-zinc-700">
+                <li v-for="warning in warnings" :key="warning">{{ warning }}</li>
+            </ul>
 
             <div class="mt-6 overflow-hidden rounded border border-zinc-200 bg-white">
                 <table class="w-full text-left text-sm">
@@ -24,16 +141,20 @@ defineProps({
                             <th class="px-4 py-3 font-medium">日期</th>
                             <th class="px-4 py-3 font-medium">班次</th>
                             <th class="px-4 py-3 font-medium">員工</th>
+                            <th class="px-4 py-3 font-medium">操作</th>
                         </tr>
                     </thead>
                     <tbody>
                         <tr v-for="shift in shifts" :key="shift.id" class="border-t border-zinc-100">
                             <td class="px-4 py-3">{{ shift.date }}</td>
-                            <td class="px-4 py-3">{{ shift.slot }}</td>
+                            <td class="px-4 py-3">{{ slotLabel(shift.slot) }}</td>
                             <td class="px-4 py-3">{{ shift.employee_name }}</td>
+                            <td class="px-4 py-3">
+                                <button class="text-sm text-red-600" type="button" @click="removeShift(shift)">移除</button>
+                            </td>
                         </tr>
                         <tr v-if="shifts.length === 0">
-                            <td class="px-4 py-6 text-zinc-500" colspan="3">尚無班次</td>
+                            <td class="px-4 py-6 text-zinc-500" colspan="4">尚無班次</td>
                         </tr>
                     </tbody>
                 </table>

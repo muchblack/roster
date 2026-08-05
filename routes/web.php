@@ -221,6 +221,7 @@ Route::get('/schedules/{month}', function (Request $request, string $month) {
 
     return Inertia::render('Schedule', [
         'schedule' => ['month' => $schedule->month, 'status' => $schedule->status],
+        'employees' => Employee::orderBy('id')->get(['id', 'name', 'employee_type']),
         'shifts' => $shifts,
     ]);
 })->middleware('auth');
