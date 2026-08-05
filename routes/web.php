@@ -712,13 +712,21 @@ Route::post('/logout', function (Request $request) {
 Route::get('/my-schedule', function (Request $request) {
     $month = $request->query('month', now()->format('Y-m'));
     $shifts = Shift::query()
-        ->where('employee_id', $request->user()->id)
+        ->with('employee:id,name')
+        ->when($request->user()->employee_type !== 'manager', fn ($query) => $query->where('employee_id', $request->user()->id))
         ->whereHas('schedule', fn ($query) => $query
             ->where('month', $month.'-01')
             ->where('status', 'published'))
         ->orderBy('date')
         ->orderBy('slot')
         ->get(['id', 'employee_id', 'date', 'slot'])
+        ->map(fn (Shift $shift) => [
+            'id' => $shift->id,
+            'employee_id' => $shift->employee_id,
+            'employee_name' => $shift->employee->name,
+            'date' => $shift->date,
+            'slot' => $shift->slot,
+        ])
         ->values();
 
     return Inertia::render('MySchedule', [
