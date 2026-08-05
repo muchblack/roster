@@ -272,6 +272,31 @@ Route::delete('/schedules/{month}/shifts/{shift}', function (Request $request, s
     return back();
 })->middleware('auth');
 
+Route::delete('/schedules/{month}/shifts', function (Request $request, string $month) {
+    abort_unless($request->user()?->employee_type === 'manager', 403);
+
+    $validator = Validator::make(['month' => $month], [
+        'month' => ['required', 'date_format:Y-m'],
+    ]);
+
+    $validator->after(function ($validator) use ($month) {
+        if ($validator->errors()->isNotEmpty()) {
+            return;
+        }
+
+        if (Schedule::where('month', CarbonImmutable::createFromFormat('Y-m-d', $month.'-01')->toDateString())->where('status', 'published')->exists()) {
+            $validator->errors()->add('schedule', '已發布班表不可清除，請重新確認。');
+        }
+    });
+
+    $validator->validate();
+
+    $schedule = Schedule::firstOrCreate(['month' => CarbonImmutable::createFromFormat('Y-m-d', $month.'-01')->toDateString()], ['status' => 'draft']);
+    $schedule->shifts()->delete();
+
+    return back();
+})->middleware('auth');
+
 Route::get('/schedules/{month}', function (Request $request, string $month) {
     abort_unless($request->user()?->employee_type === 'manager', 403);
 

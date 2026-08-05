@@ -133,6 +133,76 @@ class ScheduleShiftTest extends TestCase
         $this->assertDatabaseMissing('shifts', ['id' => $shift->id]);
     }
 
+    public function test_guest_cannot_clear_month_shifts(): void
+    {
+        $shift = $this->shiftFor(Employee::factory()->create(), '2026-08-15', 'morning');
+
+        $this->delete('/schedules/2026-08/shifts')->assertRedirect('/login');
+
+        $this->assertDatabaseHas('shifts', ['id' => $shift->id]);
+    }
+
+    public function test_non_manager_cannot_clear_month_shifts(): void
+    {
+        $employee = Employee::factory()->create(['employee_type' => 'full_time']);
+        $shift = $this->shiftFor($employee, '2026-08-15', 'morning');
+
+        $this->actingAs($employee)->delete('/schedules/2026-08/shifts')->assertForbidden();
+
+        $this->assertDatabaseHas('shifts', ['id' => $shift->id]);
+    }
+
+    public function test_manager_can_clear_draft_month_shifts(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $employee = Employee::factory()->create();
+        $schedule = $this->shiftFor($employee, '2026-08-15', 'morning')->schedule;
+        $this->shiftFor($employee, '2026-08-16', 'evening');
+
+        $this->actingAs($manager)->delete('/schedules/2026-08/shifts')->assertRedirect();
+
+        $this->assertDatabaseHas('schedules', ['id' => $schedule->id, 'status' => 'draft']);
+        $this->assertSame(0, Shift::where('schedule_id', $schedule->id)->count());
+    }
+
+    public function test_clear_month_shifts_does_not_affect_other_months(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $employee = Employee::factory()->create();
+        $august = $this->shiftFor($employee, '2026-08-15', 'morning');
+        $september = $this->shiftFor($employee, '2026-09-15', 'morning');
+
+        $this->actingAs($manager)->delete('/schedules/2026-08/shifts')->assertRedirect();
+
+        $this->assertDatabaseMissing('shifts', ['id' => $august->id]);
+        $this->assertDatabaseHas('shifts', ['id' => $september->id]);
+    }
+
+    public function test_published_month_shifts_cannot_be_cleared(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $employee = Employee::factory()->create();
+        $first = $this->shiftFor($employee, '2026-08-15', 'morning', true);
+        $second = $this->shiftFor($employee, '2026-08-16', 'evening', true);
+
+        $this->actingAs($manager)->delete('/schedules/2026-08/shifts')
+            ->assertSessionHasErrors(['schedule' => '已發布班表不可清除，請重新確認。']);
+
+        $this->assertDatabaseHas('shifts', ['id' => $first->id]);
+        $this->assertDatabaseHas('shifts', ['id' => $second->id]);
+        $this->assertSame(2, Shift::where('schedule_id', $first->schedule_id)->count());
+    }
+
+    public function test_manager_can_clear_month_with_no_schedule_or_shifts(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+
+        $this->actingAs($manager)->delete('/schedules/2026-08/shifts')->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('schedules', ['month' => '2026-08-01', 'status' => 'draft']);
+        $this->assertDatabaseCount('shifts', 0);
+    }
+
     public function test_schedule_admin_view_is_manager_only_and_shows_draft_data(): void
     {
         $manager = Employee::factory()->create(['employee_type' => 'manager']);
