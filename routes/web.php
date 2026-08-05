@@ -628,6 +628,15 @@ Route::post('/login', function (Request $request) {
     return redirect('/my-schedule');
 });
 
+Route::post('/logout', function (Request $request) {
+    auth()->logout();
+
+    $request->session()->invalidate();
+    $request->session()->regenerateToken();
+
+    return redirect('/login');
+})->middleware('auth');
+
 Route::get('/my-schedule', function (Request $request) {
     $month = $request->query('month', now()->format('Y-m'));
     $shifts = Shift::query()
