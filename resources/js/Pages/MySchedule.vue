@@ -199,8 +199,8 @@ const submitDayOff = () => dayOffForm.post('/day-offs/ad-hoc', {
                                 v-model="shiftForm.target_slot"
                                 class="mt-1 w-full rounded border border-zinc-200 px-3 py-2 text-sm outline-none focus:border-zinc-400"
                             >
-                                <option value="morning">早班</option>
-                                <option value="evening">晚班</option>
+                                <option value="morning">早班（4 小時）</option>
+                                <option value="evening">晚班（4 小時）</option>
                             </select>
                             <p v-if="shiftForm.errors.target_slot" class="mt-1 text-sm text-red-600">{{ shiftForm.errors.target_slot }}</p>
                         </div>

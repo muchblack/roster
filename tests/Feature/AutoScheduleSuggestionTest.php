@@ -24,6 +24,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect('/login');
 
         $this->assertDatabaseCount('schedules', 0);
@@ -37,6 +39,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertForbidden();
 
         $this->assertDatabaseCount('schedules', 0);
@@ -50,6 +54,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertSessionHasErrors('month');
 
         $this->assertDatabaseCount('schedules', 0);
@@ -63,13 +69,69 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 0,
             'minimum_headcount_weight' => 101,
             'fair_distribution_weight' => -1,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertSessionHasErrors(['minimum_headcount', 'minimum_headcount_weight', 'fair_distribution_weight']);
 
         $this->actingAs($manager)->post('/schedules/2026-08/auto-suggest', [
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 0,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertSessionHasErrors('weights');
+
+        $this->actingAs($manager)->post('/schedules/2026-08/auto-suggest', [
+            'minimum_headcount' => 1,
+            'minimum_headcount_weight' => 0,
+            'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 1,
+            'minimum_shifts_weight' => 1,
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('schedules', 1);
+    }
+
+    public function test_auto_schedule_validates_minimum_monthly_shifts(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+
+        $this->actingAs($manager)->post('/schedules/2026-08/auto-suggest', [
+            'minimum_headcount' => 1,
+            'minimum_headcount_weight' => 70,
+            'fair_distribution_weight' => 30,
+            'minimum_shifts_weight' => 0,
+        ])->assertSessionHasErrors('minimum_monthly_shifts');
+
+        $this->actingAs($manager)->post('/schedules/2026-08/auto-suggest', [
+            'minimum_headcount' => 1,
+            'minimum_headcount_weight' => 70,
+            'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 63,
+            'minimum_shifts_weight' => 0,
+        ])->assertSessionHasErrors(['minimum_monthly_shifts' => '最低工作班次必須介於 0 到 62。']);
+
+        $this->assertDatabaseCount('schedules', 0);
+    }
+
+    public function test_auto_schedule_validates_minimum_shifts_weight(): void
+    {
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+
+        $this->actingAs($manager)->post('/schedules/2026-08/auto-suggest', [
+            'minimum_headcount' => 1,
+            'minimum_headcount_weight' => 70,
+            'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+        ])->assertSessionHasErrors('minimum_shifts_weight');
+
+        $this->actingAs($manager)->post('/schedules/2026-08/auto-suggest', [
+            'minimum_headcount' => 1,
+            'minimum_headcount_weight' => 70,
+            'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 101,
+        ])->assertSessionHasErrors(['minimum_shifts_weight' => '最低工作班次權重必須介於 0 到 100。']);
 
         $this->assertDatabaseCount('schedules', 0);
     }
@@ -82,6 +144,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('schedules', ['month' => '2026-08-01', 'status' => 'draft']);
@@ -96,6 +160,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $schedule = Schedule::where('month', '2026-08-01')->firstOrFail();
@@ -112,6 +178,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertSame(56, Shift::whereBetween('date', ['2026-02-01', '2026-02-28'])->count());
@@ -127,6 +195,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 2,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $duplicates = Shift::selectRaw('employee_id, date, slot, count(*) as total')
@@ -148,6 +218,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseMissing('shifts', ['employee_id' => $dayOffEmployee->id, 'date' => '2026-08-15', 'slot' => 'morning']);
@@ -165,6 +237,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseMissing('shifts', ['employee_id' => $dayOffEmployee->id, 'date' => '2026-08-15', 'slot' => 'morning']);
@@ -182,6 +256,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseMissing('shifts', ['employee_id' => $dayOffEmployee->id, 'date' => '2026-02-28', 'slot' => 'morning']);
@@ -199,6 +275,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseMissing('shifts', ['employee_id' => $dayOffEmployee->id, 'date' => '2026-08-15', 'slot' => 'morning']);
@@ -217,6 +295,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 2,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('shifts', ['employee_id' => $candidate->id, 'date' => '2026-08-15', 'slot' => 'morning']);
@@ -243,6 +323,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('shifts', ['id' => $source->id, 'employee_id' => $employee->id, 'date' => '2026-08-15', 'slot' => 'morning']);
@@ -263,6 +345,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 2,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseMissing('shifts', ['employee_id' => $conflicted->id, 'date' => '2026-08-01', 'slot' => 'morning']);
@@ -283,6 +367,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('shifts', ['employee_id' => $candidate->id, 'date' => '2026-08-01', 'slot' => 'evening']);
@@ -300,6 +386,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseMissing('shifts', ['employee_id' => $partTime->id, 'date' => '2026-08-01', 'slot' => 'evening']);
@@ -336,11 +424,15 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 2,
             'minimum_headcount_weight' => 0,
             'fair_distribution_weight' => 1,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
         $this->actingAs($manager)->post('/schedules/2026-09/auto-suggest', [
             'minimum_headcount' => 2,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('shifts', ['employee_id' => $lowWeightBusy->id, 'date' => '2026-08-31', 'slot' => 'evening']);
@@ -358,6 +450,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 2,
             'minimum_headcount_weight' => 0,
             'fair_distribution_weight' => 1,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect()
             ->assertSessionMissing('auto_schedule_summary.shortfalls.0');
 
@@ -394,15 +488,69 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
         $this->actingAs($manager)->post('/schedules/2026-09/auto-suggest', [
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 0,
             'fair_distribution_weight' => 100,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('shifts', ['employee_id' => $minimumBusy->id, 'date' => '2026-08-31', 'slot' => 'evening']);
         $this->assertDatabaseHas('shifts', ['employee_id' => $fairPartTime->id, 'date' => '2026-09-30', 'slot' => 'evening']);
+    }
+
+    public function test_auto_schedule_minimum_shifts_weight_favors_employee_below_monthly_floor(): void
+    {
+        $atFloor = Employee::factory()->create(['employee_type' => 'full_time']);
+        $belowFloor = Employee::factory()->create(['employee_type' => 'full_time']);
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $schedule = Schedule::create(['month' => '2026-08-01', 'status' => 'draft']);
+
+        foreach ([$atFloor, $manager] as $employee) {
+            for ($day = 10; $day <= 20; $day++) {
+                Shift::create(['schedule_id' => $schedule->id, 'employee_id' => $employee->id, 'date' => sprintf('2026-08-%02d', $day), 'slot' => 'morning']);
+            }
+        }
+        AdHocDayOffRequest::create(['employee_id' => $belowFloor->id, 'date' => '2026-08-01', 'status' => 'approved']);
+
+        $this->actingAs($manager)->post('/schedules/2026-08/auto-suggest', [
+            'minimum_headcount' => 1,
+            'minimum_headcount_weight' => 0,
+            'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 11,
+            'minimum_shifts_weight' => 100,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('shifts', ['employee_id' => $belowFloor->id, 'date' => '2026-08-01', 'slot' => 'morning']);
+    }
+
+    public function test_auto_schedule_minimum_shifts_score_does_not_go_negative_after_floor_is_met(): void
+    {
+        $aboveFloor = Employee::factory()->create(['employee_type' => 'full_time']);
+        $atFloorPartTime = Employee::factory()->create(['employee_type' => 'part_time']);
+        $manager = Employee::factory()->create(['employee_type' => 'manager']);
+        $schedule = Schedule::create(['month' => '2026-08-01', 'status' => 'draft']);
+
+        Shift::create(['schedule_id' => $schedule->id, 'employee_id' => $atFloorPartTime->id, 'date' => '2026-08-01', 'slot' => 'morning']);
+        foreach ([$aboveFloor, $manager] as $employee) {
+            for ($day = 10; $day <= 12; $day++) {
+                Shift::create(['schedule_id' => $schedule->id, 'employee_id' => $employee->id, 'date' => sprintf('2026-08-%02d', $day), 'slot' => 'morning']);
+            }
+        }
+
+        $this->actingAs($manager)->post('/schedules/2026-08/auto-suggest', [
+            'minimum_headcount' => 1,
+            'minimum_headcount_weight' => 0,
+            'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 1,
+            'minimum_shifts_weight' => 100,
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('shifts', ['employee_id' => $aboveFloor->id, 'date' => '2026-08-01', 'slot' => 'evening']);
     }
 
     public function test_auto_schedule_understaffed_month_still_creates_best_effort_with_shortfalls(): void
@@ -414,6 +562,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 3,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ]);
 
         $response->assertRedirect()->assertSessionHas('auto_schedule_summary.shortfalls.0', [
@@ -434,6 +584,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect()
             ->assertSessionHas('auto_schedule_summary.month', '2026-08')
             ->assertSessionHas('auto_schedule_summary.created_shift_count', 62)
@@ -449,6 +601,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->actingAs($manager)->get('/schedules/2026-08')
@@ -467,6 +621,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->actingAs($employee)->get('/my-schedule?month=2026-08')
@@ -485,6 +641,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
         $this->actingAs($manager)->post('/schedules/2026-08/publish')->assertRedirect();
 
@@ -505,6 +663,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->actingAs($manager)->post('/schedules/2026-08/shifts', [
@@ -532,6 +692,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 2,
             'minimum_headcount_weight' => 100,
             'fair_distribution_weight' => 0,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertDatabaseHas('shifts', ['id' => $existing->id, 'employee_id' => $existingEmployee->id, 'date' => '2026-08-01', 'slot' => 'morning']);
@@ -551,6 +713,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 2,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertSessionHasErrors('schedule');
 
         $this->assertDatabaseHas('shifts', ['id' => $shift->id, 'employee_id' => $employee->id, 'date' => '2026-08-01', 'slot' => 'morning']);
@@ -566,6 +730,8 @@ class AutoScheduleSuggestionTest extends TestCase
             'minimum_headcount' => 1,
             'minimum_headcount_weight' => 70,
             'fair_distribution_weight' => 30,
+            'minimum_monthly_shifts' => 0,
+            'minimum_shifts_weight' => 0,
         ])->assertRedirect();
 
         $this->assertFalse(Schema::hasTable('auto_schedule_suggestions'));
