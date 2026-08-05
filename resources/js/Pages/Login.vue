@@ -5,10 +5,6 @@ const form = useForm({
     email: '',
     password: '',
 });
-
-const submit = () => {
-    form.post('/login');
-};
 </script>
 
 <template>
@@ -17,7 +13,7 @@ const submit = () => {
             <h1 class="text-2xl font-semibold">Roster</h1>
             <p class="mt-4 text-sm text-zinc-600">請使用管理職建立的員工帳號登入。</p>
 
-            <form class="mt-6 space-y-4 rounded border border-zinc-200 bg-white p-4" @submit.prevent="submit">
+            <form class="mt-6 space-y-4 rounded border border-zinc-200 bg-white p-4" @submit.prevent="form.post('/login')">
                 <div>
                     <label class="block text-sm font-medium" for="email">Email</label>
                     <input
