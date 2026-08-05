@@ -23,6 +23,14 @@ Route::get('/login', function () {
     return Inertia::render('Login');
 })->name('login');
 
+Route::get('/employees', function (Request $request) {
+    abort_unless($request->user()?->employee_type === 'manager', 403);
+
+    return Inertia::render('Employees', [
+        'employees' => Employee::orderBy('id')->get(['id', 'name', 'email', 'employee_type']),
+    ]);
+})->middleware('auth');
+
 Route::post('/employees', function (Request $request) {
     abort_unless($request->user()?->employee_type === 'manager', 403);
 
