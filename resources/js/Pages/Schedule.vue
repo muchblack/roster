@@ -25,6 +25,18 @@ const autoSummary = computed(() => page.props.flash?.auto_schedule_summary);
 const isPublished = computed(() => props.schedule.status === 'published');
 const shiftsProp = computed(() => props.shifts);
 const { days, shiftsFor } = useMonthCalendar(month, shiftsProp);
+const employeeShiftCounts = computed(() => {
+    const counts = {};
+    props.shifts.forEach((shift) => {
+        counts[shift.employee_id] = (counts[shift.employee_id] || 0) + 1;
+    });
+
+    return props.employees.map((employee) => ({
+        id: employee.id,
+        name: employee.name,
+        count: counts[employee.id] || 0,
+    }));
+});
 
 const form = useForm({
     date: `${month.value}-01`,
@@ -289,6 +301,26 @@ const clearMonthShifts = () => {
                         </template>
                     </div>
                 </div>
+            </div>
+
+            <div class="mt-6 overflow-hidden rounded border border-zinc-200 bg-white">
+                <div class="border-b border-zinc-100 px-4 py-3">
+                    <h2 class="font-semibold">本月排班統計</h2>
+                </div>
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-zinc-100 text-zinc-600">
+                        <tr>
+                            <th class="px-4 py-3 font-medium">員工</th>
+                            <th class="px-4 py-3 font-medium">總班次</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr v-for="employee in employeeShiftCounts" :key="employee.id" class="border-t border-zinc-100">
+                            <td class="px-4 py-3">{{ employee.name }}</td>
+                            <td class="px-4 py-3">{{ employee.count }}</td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </section>
     </main>
