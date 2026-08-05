@@ -77,10 +77,10 @@ const today = computed(() => {
 });
 const submitShiftSwap = () => {
     if (shiftForm.mode === 'swap') {
-        shiftForm.target_date = '';
-        shiftForm.target_slot = '';
+        shiftForm.target_date = undefined;
+        shiftForm.target_slot = undefined;
     } else {
-        shiftForm.target_shift_id = '';
+        shiftForm.target_shift_id = undefined;
     }
 
     shiftForm.post('/shift-swaps', {
