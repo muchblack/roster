@@ -21,7 +21,10 @@ const submit = () => form.post('/conflict-pairs', {
     preserveScroll: true,
     onSuccess: () => form.reset(),
 });
-const removePair = (pair) => router.delete(`/conflict-pairs/${pair.id}`, { preserveScroll: true });
+const removePair = (pair) => router.delete(`/conflict-pairs/${pair.id}`, {
+    preserveScroll: true,
+    onSuccess: () => form.clearErrors(),
+});
 </script>
 
 <template>
