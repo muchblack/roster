@@ -112,6 +112,10 @@ class ScheduleShiftTest extends TestCase
             ->assertRedirect()
             ->assertSessionHas('warning');
 
+        $this->actingAs($manager)->get('/schedules/2026-08')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('flash.warning.0', '兼職員工同日早班與晚班皆已指派。'));
+
         $this->assertDatabaseCount('shifts', 2);
     }
 
@@ -143,7 +147,11 @@ class ScheduleShiftTest extends TestCase
                 ->component('Schedule')
                 ->where('schedule.status', 'draft')
                 ->has('shifts', 1)
-                ->where('shifts.0.id', $shift->id));
+                ->where('shifts.0.id', $shift->id)
+                ->where('employees.0.id', $manager->id)
+                ->where('employees.1.id', $employee->id)
+                ->where('employees.1.name', $employee->name)
+                ->where('employees.1.employee_type', $employee->employee_type));
     }
 
     public function test_my_schedule_hides_draft_and_shows_published_own_shifts_only(): void
