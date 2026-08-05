@@ -59,6 +59,13 @@ const submit = () => form.post(`/schedules/${month.value}/shifts`, {
 const suggest = () => autoForm.post(`/schedules/${month.value}/auto-suggest`, { preserveScroll: true });
 const removeShift = (shift) => router.delete(`/schedules/${month.value}/shifts/${shift.id}`, { preserveScroll: true });
 const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { preserveScroll: true });
+const clearMonthShifts = () => {
+    if (!window.confirm('即將清除整個月份的所有班次，此動作無法復原，確定要繼續嗎？')) {
+        return;
+    }
+
+    router.delete(`/schedules/${month.value}/shifts`, { preserveScroll: true });
+};
 </script>
 
 <template>
@@ -83,6 +90,14 @@ const publish = () => router.post(`/schedules/${month.value}/publish`, {}, { pre
                     >
                         匯出 CSV
                     </a>
+                    <button
+                        v-if="!isPublished"
+                        class="rounded border border-red-200 bg-white px-3 py-2 text-sm font-medium text-red-600"
+                        type="button"
+                        @click="clearMonthShifts"
+                    >
+                        清除本月班次
+                    </button>
                     <button
                         v-if="!isPublished"
                         class="rounded bg-zinc-950 px-3 py-2 text-sm font-medium text-white"
