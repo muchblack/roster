@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue';
-import { useForm, usePage } from '@inertiajs/vue3';
+import { router, useForm, usePage } from '@inertiajs/vue3';
 
 const props = defineProps({
     message: {
@@ -75,6 +75,7 @@ const today = computed(() => {
 
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 });
+const logout = () => router.post('/logout');
 const submitShiftSwap = () => {
     if (shiftForm.mode === 'swap') {
         shiftForm.target_date = undefined;
@@ -112,6 +113,13 @@ const submitDayOff = () => dayOffForm.post('/day-offs/ad-hoc', {
                     >
                         前往班表管理
                     </a>
+                    <button
+                        class="rounded border border-zinc-200 bg-white px-3 py-2 text-sm"
+                        type="button"
+                        @click="logout"
+                    >
+                        登出
+                    </button>
                 </div>
             </div>
 
