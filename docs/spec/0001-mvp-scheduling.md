@@ -82,5 +82,5 @@
 ## Further Notes
 
 - 本專案的權威詞彙表與架構決策記錄分別在 [`CONTEXT.md`](../../CONTEXT.md)、[ADR-0001](../adr/0001-auto-schedule-weighted-objectives.md)、[ADR-0002](../adr/0002-inertia-for-ssr-vue.md)，實作時應與其保持一致，若發現衝突以此三份文件為準並回頭更新。
-- 本專案目前沒有接上外部 issue tracker（無 GitHub/Linear/Jira 設定），此 spec 以檔案形式存放於 `docs/spec/`；日後若要接上 tracker，可直接將本文件內容匯入並補上 `ready-for-agent` 等分流標籤。
+- 本專案已接上 [Linear roster project](https://linear.app/vincentlinear/project/roster-8e293d571141)，以 Linear 上的 Document 為權威版本（source of truth）。`docs/` 底下的檔案（本文件、ADR、dev-briefs）保留作為 git 歷史紀錄與離線備份，但**若與 Linear 版本有出入，以 Linear 為準**；日後新增或修改開發文件，應優先更新 Linear，再視情況同步回這裡。
 - 多分店支援雖列為 Out of Scope，但已知未來有機會提出，實作時應避免做出會讓日後新增 Store 實體變得昂貴的設計（例如不要把「單一地點」的假設寫死在無法擴充的地方），但也不需要現在就為此預留欄位或抽象層。
